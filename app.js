@@ -108,28 +108,28 @@ $('search-form').onsubmit = async event => {
 function project(latitude, longitude) {const size = 256 * 2 ** zoom, lat = Math.max(-85.0511, Math.min(85.0511, latitude)) * Math.PI / 180; return {x: (longitude + 180) / 360 * size, y: (1 - Math.log(Math.tan(lat) + 1 / Math.cos(lat)) / Math.PI) / 2 * size};}
 function unproject(x, y) {const size = 256 * 2 ** zoom; return {latitude: Math.atan(Math.sinh(Math.PI * (1 - 2 * Math.max(0, Math.min(size,y)) / size))) * 180 / Math.PI, longitude: ((x / size * 360) % 360 + 360) % 360 - 180};}
 function drawMap() {
-  if (!$('online-map').checked) {
-    $('tiles').replaceChildren();
-    $('map-error').hidden = true;
-    return;
-  }
   const point = project(center.latitude, center.longitude), width = map.clientWidth, height = map.clientHeight;
   const left = point.x - width/2, top = point.y - height/2, count = 2 ** zoom;
-  const tiles = [], existing = new Map([...$('tiles').children].map(image => [image.dataset.key, image]));
-  for (let y = Math.floor(top/256); y <= Math.floor((top+height)/256); y++) for (let x = Math.floor(left/256); x <= Math.floor((left+width)/256); x++) {
-    if (y < 0 || y >= count) continue;
-    const key = `${zoom}/${x}/${y}`;
-    let image = existing.get(key);
-    if (!image) {
-      image = document.createElement('img'); image.alt = ''; image.draggable = false; image.dataset.key = key;
-      image.src = `https://tile.openstreetmap.org/${zoom}/${((x%count)+count)%count}/${y}.png`;
-      image.onerror = () => $('map-error').hidden = false;
-      image.onload = () => $('map-error').hidden = true;
+  if ($('online-map').checked) {
+    const tiles = [], existing = new Map([...$('tiles').children].map(image => [image.dataset.key, image]));
+    for (let y = Math.floor(top/256); y <= Math.floor((top+height)/256); y++) for (let x = Math.floor(left/256); x <= Math.floor((left+width)/256); x++) {
+      if (y < 0 || y >= count) continue;
+      const key = `${zoom}/${x}/${y}`;
+      let image = existing.get(key);
+      if (!image) {
+        image = document.createElement('img'); image.alt = ''; image.draggable = false; image.dataset.key = key;
+        image.src = `https://tile.openstreetmap.org/${zoom}/${((x%count)+count)%count}/${y}.png`;
+        image.onerror = () => $('map-error').hidden = false;
+        image.onload = () => $('map-error').hidden = true;
+      }
+      image.style.left = (x*256-left) + 'px'; image.style.top = (y*256-top) + 'px';
+      tiles.push(image);
     }
-    image.style.left = (x*256-left) + 'px'; image.style.top = (y*256-top) + 'px';
-    tiles.push(image);
+    $('tiles').replaceChildren(...tiles);
+  } else {
+    $('tiles').replaceChildren();
+    $('map-error').hidden = true;
   }
-  $('tiles').replaceChildren(...tiles);
   const pin = project(selected.latitude, selected.longitude), size = 256 * count;
   let delta = pin.x - point.x; if (delta > size/2) delta -= size; if (delta < -size/2) delta += size;
   $('pin').style.left = (width/2 + delta) + 'px'; $('pin').style.top = (height/2 + pin.y-point.y) + 'px';
