@@ -273,6 +273,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type + "; charset=utf-8")
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self'; frame-ancestors 'none'")
@@ -282,6 +283,10 @@ class Handler(BaseHTTPRequestHandler):
     def allowed(self):
         return self.headers.get("Host") in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}")
 
+    def authenticated(self):
+        token = self.headers.get("X-Session-Token", "")
+        return token.isascii() and secrets.compare_digest(token, TOKEN)
+
     def do_GET(self):
         if not self.allowed():
             return self.send({"error": "Invalid host."}, 403)
@@ -290,11 +295,17 @@ class Handler(BaseHTTPRequestHandler):
             name, kind = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/style.css": ("style.css", "text/css")}[path]
             return self.send((ROOT / name).read_text(), content_type=kind)
         if path == "/api/status":
-            return self.send({**self.controller.snapshot(), "token": TOKEN, "presets": PRESETS, "favorites": read_favorites()})
+            if not self.authenticated():
+                return self.send({"error": "Open the app as directed by the launcher."}, 403)
+            status = self.controller.snapshot()
+            status.pop("worker_running", None)
+            device = status["device"]
+            status["device"] = {"udid": device["udid"]} if device else None
+            return self.send({**status, "presets": PRESETS, "favorites": read_favorites()})
         return self.send({"error": "Not found."}, 404)
 
     def do_POST(self):
-        if not self.allowed() or not secrets.compare_digest(self.headers.get("X-Session-Token", ""), TOKEN):
+        if not self.allowed() or not self.authenticated():
             return self.send({"error": "Refresh this app before trying again."}, 403)
         origin = self.headers.get("Origin")
         if origin and origin not in (f"http://127.0.0.1:{self.server.server_port}", f"http://localhost:{self.server.server_port}"):
@@ -339,13 +350,14 @@ def main():
         server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     except OSError:
         print("Port is already in use. If this app is already open, use that window.", flush=True)
-        if not args.no_browser:
-            webbrowser.open(f"http://127.0.0.1:{args.port}")
         return 1
     url = f"http://127.0.0.1:{server.server_port}"
     print("iPhone Location is running at " + url, flush=True)
-    if not args.no_browser:
-        webbrowser.open(url)
+    launch_url = url + "/#session=" + TOKEN
+    if args.no_browser:
+        print("Open this private session link: " + launch_url, flush=True)
+    else:
+        webbrowser.open(launch_url)
     if args.initial_udid:
         controller.start({**PRESETS[0], "udid": args.initial_udid})
 

@@ -1,5 +1,17 @@
 const $ = id => document.getElementById(id);
-let token = '', status = {}, presets = [], favorites = [], devices = [];
+function sessionToken() {
+  const prefix = '#session=';
+  const fragment = window.location.hash;
+  if (fragment.startsWith(prefix)) {
+    const value = fragment.slice(prefix.length);
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    try { window.sessionStorage.setItem('iphone-location-session', value); } catch (error) {}
+    return value;
+  }
+  try { return window.sessionStorage.getItem('iphone-location-session') || ''; } catch (error) { return ''; }
+}
+const token = sessionToken();
+let status = {}, presets = [], favorites = [], devices = [];
 let selected = {name: 'Abu Ghraib Prison', latitude: 33.2925, longitude: 44.065};
 let center = {latitude: selected.latitude, longitude: selected.longitude}, zoom = 15;
 let deviceBusy = false, toastTimer, lastPlaces = '';
@@ -68,8 +80,8 @@ function renderStatus() {
 let initialized = false;
 async function poll() {
   try {
-    const response = await fetch('/api/status'); if (!response.ok) throw Error('Server unavailable');
-    status = await response.json(); token = status.token; presets = status.presets; favorites = status.favorites;
+    const response = await fetch('/api/status', {headers: {'X-Session-Token': token}}); if (!response.ok) throw Error('Server unavailable');
+    status = await response.json(); presets = status.presets; favorites = status.favorites;
     const places = JSON.stringify([presets, favorites]); if (places !== lastPlaces) {lastPlaces = places; renderPlaces();}
     if (!initialized) {initialized = true; if (status.requested) choose(status.requested); await refreshDevices();}
     renderStatus();
@@ -96,6 +108,11 @@ $('search-form').onsubmit = async event => {
 function project(latitude, longitude) {const size = 256 * 2 ** zoom, lat = Math.max(-85.0511, Math.min(85.0511, latitude)) * Math.PI / 180; return {x: (longitude + 180) / 360 * size, y: (1 - Math.log(Math.tan(lat) + 1 / Math.cos(lat)) / Math.PI) / 2 * size};}
 function unproject(x, y) {const size = 256 * 2 ** zoom; return {latitude: Math.atan(Math.sinh(Math.PI * (1 - 2 * Math.max(0, Math.min(size,y)) / size))) * 180 / Math.PI, longitude: ((x / size * 360) % 360 + 360) % 360 - 180};}
 function drawMap() {
+  if (!$('online-map').checked) {
+    $('tiles').replaceChildren();
+    $('map-error').hidden = true;
+    return;
+  }
   const point = project(center.latitude, center.longitude), width = map.clientWidth, height = map.clientHeight;
   const left = point.x - width/2, top = point.y - height/2, count = 2 ** zoom;
   const tiles = [], existing = new Map([...$('tiles').children].map(image => [image.dataset.key, image]));
@@ -128,4 +145,5 @@ map.addEventListener('pointerup', event => {if (!drag) return; if (!drag.moved) 
 map.addEventListener('pointercancel', () => drag=null);
 map.addEventListener('keydown', event => {if(event.key==='+' || event.key==='=') changeZoom(1); if(event.key==='-') changeZoom(-1);});
 new ResizeObserver(drawMap).observe(map);
+$('online-map').onchange = drawMap;
 drawMap(); poll();

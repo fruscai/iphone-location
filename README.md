@@ -24,7 +24,7 @@ Double-click `Start.command`, or run:
 python3 app.py
 ```
 
-The interface opens at `http://127.0.0.1:8766`. Select the connected iPhone, choose a destination, and click **Use this location**. The status changes after the device acknowledges the coordinates.
+The launcher opens an authenticated local tab at `http://127.0.0.1:8766`. With `--no-browser`, open the private session link printed in the terminal. Keep that link private. Select the connected iPhone, choose a destination, and click **Use this location**. The status changes after the device acknowledges the coordinates.
 
 The Mac and the worker must keep running. USB is preferred; a paired iPhone can also appear over Wi-Fi. Closing the browser tab leaves the worker running.
 
@@ -54,3 +54,5 @@ node test_map.js
 ```
 
 To use a different device utility installation, set `IPHONE_LOCATION_CLI` and, if needed, `IPHONE_LOCATION_PYTHON` before launching. The worker requires the userspace tunnel API present in the verified dependency version.
+
+Online map tiles are off until you enable them. Enabling tiles sends requests for the viewed area to OpenStreetMap. Searching for a place sends the typed query to the search provider. Coordinates and saved places remain usable without map tiles.
