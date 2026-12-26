@@ -1,5 +1,7 @@
 # iPhone Location
 
+[Contributing](CONTRIBUTING.md) · [Security and privacy](SECURITY.md) · [Source history](https://github.com/fruscai/iphone-location/commits/work/)
+
 Local web interface for setting a connected iPhone’s simulated GPS location through Apple’s developer services.
 
 The current version sets and holds a fixed location. It includes saved places, place search, a clickable map, custom coordinates, connection status, and a restore control.
@@ -57,12 +59,16 @@ To use a different device utility installation, set `IPHONE_LOCATION_CLI` and, i
 
 Online map tiles are off until you enable them. Enabling tiles sends requests for the viewed area to OpenStreetMap. Searching for a place sends the typed query to the search provider. Coordinates and saved places remain usable without map tiles.
 
-## Contributing
+## Separating the map from the device
 
-Use the map tests for coordinate changes and the Python suite for request handling. Reproduce issues with fictional coordinates. Leave device identifiers, pairing records and location histories out of reports.
+[app.js](app.js) handles the browser interface. [app.py](app.py) serves the local page and checks request origins. [device_worker.py](device_worker.py) handles the device operation separately.
 
-From the repository root, run the following check in a POSIX shell.
+For an offline check run `node test_map.js` followed by `python3 -B -m unittest test_app`. Neither requires moving a real device. Use these results to distinguish map or request failures from device pairing problems.
 
-```sh
-python3 -B -m unittest test_app && node test_map.js
-```
+**Troubleshooting.** If the page loads but a request is rejected, use the exact loopback host and port shown by the server. The default port is 8766. Do not disable host or origin checks. For a device failure, check pairing and Developer Mode separately.
+
+## Source status
+
+**December 26, 2026.** The ten Python tests and the map check passed without a paired phone. Setting and restoring a location still require an authorized device.
+
+No GitHub release was published as of this check. Use the source history above to identify the revision you tested.
