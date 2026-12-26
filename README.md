@@ -56,3 +56,13 @@ node test_map.js
 To use a different device utility installation, set `IPHONE_LOCATION_CLI` and, if needed, `IPHONE_LOCATION_PYTHON` before launching. The worker requires the userspace tunnel API present in the verified dependency version.
 
 Online map tiles are off until you enable them. Enabling tiles sends requests for the viewed area to OpenStreetMap. Searching for a place sends the typed query to the search provider. Coordinates and saved places remain usable without map tiles.
+
+## Contributing
+
+Use the map tests for coordinate changes and the Python suite for request handling. Reproduce issues with fictional coordinates. Leave device identifiers, pairing records and location histories out of reports.
+
+From the repository root, run the following check in a POSIX shell.
+
+```sh
+python3 -B -m unittest test_app && node test_map.js
+```
